@@ -1,0 +1,13 @@
+"""Operations the presenter needs from the folder browser view."""
+
+from pathlib import Path
+from typing import Protocol
+
+from ..application.operations import FolderReadResult
+
+
+class FolderView(Protocol):
+    def set_loading(self, loading: bool) -> None: ...
+    def show_progress(self, completed: int, total: int) -> None: ...
+    def show_result(self, folder: Path, result: FolderReadResult) -> None: ...
+    def close(self) -> None: ...
