@@ -24,6 +24,23 @@ def test_reads_japanese_and_preserves_literal_separator(
     assert untagged_mp3.read_bytes() == before
 
 
+@pytest.mark.parametrize("version", [3, 4])
+def test_corrects_cp932_in_preferred_id3v2_fields(
+    untagged_mp3: Path, version: int
+) -> None:
+    title = "トラック 1"
+    album = "アルバム情報なし (2026/10/30 18:56:38)"
+    tags = ID3()
+    tags.add(TIT2(encoding=0, text=[title.encode("cp932").decode("latin-1")]))
+    tags.add(TALB(encoding=0, text=[album.encode("cp932").decode("latin-1")]))
+    tags.save(untagged_mp3, v2_version=version)
+    _append_id3v1(untagged_mp3)
+    before = untagged_mp3.read_bytes()
+
+    assert MutagenTagStore().read(untagged_mp3) == Tags(title, album)
+    assert untagged_mp3.read_bytes() == before
+
+
 def test_untagged_and_missing_fields_are_empty(untagged_mp3: Path) -> None:
     store = MutagenTagStore()
     before = untagged_mp3.read_bytes()
@@ -36,13 +53,17 @@ def test_untagged_and_missing_fields_are_empty(untagged_mp3: Path) -> None:
     assert store.read(untagged_mp3) == Tags(album="アルバム")
 
 
-def _append_id3v1(path: Path) -> None:
+def _append_id3v1(
+    path: Path,
+    title: bytes = b"Caf\xe9",
+    album: bytes = b"Legacy album",
+) -> None:
     with path.open("ab") as output:
         output.write(
             b"TAG"
-            + "Café".encode("latin-1").ljust(30, b"\x00")
+            + title.ljust(30, b"\x00")
             + bytes(30)
-            + b"Legacy album".ljust(30, b"\x00")
+            + album.ljust(30, b"\x00")
             + bytes(34)
             + b"\xff"
         )
@@ -56,6 +77,48 @@ def test_reads_id3v1_only(untagged_mp3: Path) -> None:
     assert untagged_mp3.read_bytes() == before
 
 
+def test_corrects_cp932_id3v1_without_writing(untagged_mp3: Path) -> None:
+    title = "日本語の楽曲タイトル"
+    album = "楽曲のアルバム名です"
+    _append_id3v1(untagged_mp3, title.encode("cp932"), album.encode("cp932"))
+    before = untagged_mp3.read_bytes()
+
+    assert MutagenTagStore().read(untagged_mp3) == Tags(title, album)
+    assert untagged_mp3.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "candidates",
+    [
+        [],
+        [{"encoding": "cp932", "confidence": 0.19}],
+        [
+            {"encoding": "cp932", "confidence": 0.80},
+            {"encoding": "latin-1", "confidence": 0.76},
+        ],
+    ],
+)
+def test_keeps_latin1_when_encoding_is_uncertain(
+    untagged_mp3: Path, candidates: list[dict[str, str | float]]
+) -> None:
+    raw = "日本語の楽曲タイトル".encode("cp932")
+    _append_id3v1(untagged_mp3, title=raw)
+
+    with patch("chardet.detect_all", return_value=candidates) as detect:
+        assert MutagenTagStore().read(untagged_mp3).title == raw.decode("latin-1")
+    detect.assert_called_once_with(raw)
+
+
+def test_keeps_latin1_when_detected_encoding_cannot_decode(untagged_mp3: Path) -> None:
+    raw = b"Caf\xe9"
+    _append_id3v1(untagged_mp3, title=raw)
+    with patch(
+        "chardet.detect_all",
+        return_value=[{"encoding": "utf-8", "confidence": 1.0}],
+    ):
+        assert MutagenTagStore().read(untagged_mp3).title == "Café"
+
+
 @pytest.mark.parametrize("version", [3, 4])
 def test_prefers_id3v2_and_fills_missing_fields_from_id3v1(
     untagged_mp3: Path, version: int
@@ -63,11 +126,13 @@ def test_prefers_id3v2_and_fills_missing_fields_from_id3v1(
     tags = ID3()
     tags.add(TIT2(encoding=1, text=["優先するタイトル"]))
     tags.save(untagged_mp3, v2_version=version)
-    _append_id3v1(untagged_mp3)
+    legacy_title = "日本語の楽曲タイトル".encode("cp932")
+    legacy_album = "楽曲のアルバム名です"
+    _append_id3v1(untagged_mp3, legacy_title, legacy_album.encode("cp932"))
     before = untagged_mp3.read_bytes()
 
     assert MutagenTagStore().read(untagged_mp3) == Tags(
-        "優先するタイトル", "Legacy album"
+        "優先するタイトル", legacy_album
     )
     assert untagged_mp3.read_bytes() == before
 
