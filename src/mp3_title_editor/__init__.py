@@ -1,1 +1,1 @@
-"""Desktop application for editing MP3 titles and album names."""
+"""MP3のタイトルとアルバム名を編集するデスクトップアプリ。"""

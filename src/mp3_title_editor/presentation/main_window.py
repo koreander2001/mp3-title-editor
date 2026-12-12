@@ -1,4 +1,4 @@
-"""wxPython view for selecting folders and displaying MP3 metadata."""
+"""フォルダ選択とMP3タグ表示を担当するwxPythonの画面。"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,7 +10,10 @@ from ..application.operations import FolderReadResult
 
 
 class MainWindow(wx.Frame):
+    """フォルダ選択、読み取り専用のタグ一覧、読み取り結果を表示する。"""
+
     def __init__(self) -> None:
+        """フォルダ選択ボタン、タグ一覧、進捗欄、エラー欄を作成する。"""
         super().__init__(None, title="MP3タイトル編集", size=(820, 540))
         panel = wx.Panel(self)
         layout = wx.BoxSizer(wx.VERTICAL)
@@ -41,6 +44,16 @@ class MainWindow(wx.Frame):
     def bind_actions(
         self, select_folder: Callable[[Path], None], request_close: Callable[[], bool]
     ) -> None:
+        """画面操作をPresenterに接続する。
+
+        Parameters
+        ----------
+        select_folder : Callable[[Path], None]
+            選択を確定したフォルダのパスを受け取るコールバック。
+        request_close : Callable[[], bool]
+            終了を許可する場合にTrueを返すコールバック。
+        """
+
         def choose_folder(event: wx.CommandEvent) -> None:
             with wx.DirDialog(
                 self, "MP3ファイルのフォルダを選択", style=wx.DD_DIR_MUST_EXIST
@@ -58,6 +71,13 @@ class MainWindow(wx.Frame):
         self.Bind(wx.EVT_CLOSE, close_window)
 
     def set_loading(self, loading: bool) -> None:
+        """読み取り中の表示と操作状態を切り替える。
+
+        Parameters
+        ----------
+        loading : bool
+            読み取り中の場合はTrue。
+        """
         self._choose.Enable(not loading)
         if loading:
             self._status.SetLabel("読み込み中…")
@@ -65,10 +85,28 @@ class MainWindow(wx.Frame):
             self._panel.Layout()
 
     def show_progress(self, completed: int, total: int) -> None:
+        """読み取り進捗を表示する。
+
+        Parameters
+        ----------
+        completed : int
+            処理済みのファイル候補数。
+        total : int
+            読み取り対象のファイル候補の総数。
+        """
         if self:
             self._status.SetLabel(f"読み込み中… {completed} / {total}")
 
     def show_result(self, folder: Path, result: FolderReadResult) -> None:
+        """読み取り結果を画面に反映する。
+
+        Parameters
+        ----------
+        folder : Path
+            読み取り対象のフォルダ。
+        result : FolderReadResult
+            読み取り成功分と失敗情報を含む結果。
+        """
         if result.folder_error is not None:
             self._status.SetLabel("フォルダの読み込みに失敗しました。")
             details = result.folder_error
@@ -89,9 +127,17 @@ class MainWindow(wx.Frame):
         self._panel.Layout()
 
     def close(self) -> None:
+        """標準の終了イベントを通じてウィンドウを閉じる。"""
         self.Close()
 
     def _replace_rows(self, result: FolderReadResult) -> None:
+        """タグ一覧を一括更新する。
+
+        Parameters
+        ----------
+        result : FolderReadResult
+            読み取り成功分と失敗情報を含む結果。
+        """
         self._grid.BeginBatch()
         try:
             existing = self._grid.GetNumberRows()

@@ -1,1 +1,1 @@
-"""File and metadata adapters."""
+"""ファイルとメタデータの入出力アダプター。"""

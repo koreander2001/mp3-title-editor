@@ -1,4 +1,4 @@
-"""Launch the MP3 title editor."""
+"""MP3タイトル編集アプリの起動処理。"""
 
 import wx
 
@@ -9,6 +9,7 @@ from .presentation.worker import FolderWorker
 
 
 def main() -> None:
+    """アプリの構成要素を接続し、GUIのイベントループを開始する。"""
     app = wx.App()
     window = MainWindow()
     worker = FolderWorker(MutagenTagStore())

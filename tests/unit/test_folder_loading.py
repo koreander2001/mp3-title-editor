@@ -1,4 +1,4 @@
-"""Exercise folder loading and presentation without wxPython."""
+"""wxPythonを使わずにフォルダ読み取りと表示制御を検証する。"""
 
 from pathlib import Path
 
@@ -20,6 +20,13 @@ class FakeTagStore:
 
 
 def test_reads_only_top_level_mp3s_and_continues_after_failure(tmp_path: Path) -> None:
+    """拡張子の大文字小文字を区別せず、サブフォルダを除外し、個別エラー後も読み取れることを確認する。
+
+    Parameters
+    ----------
+    tmp_path : Path
+        pytestがテストごとに用意する一時ディレクトリ。
+    """
     for name in ("a.MP3", "b.mp3", "c.mp3", "ignore.txt"):
         (tmp_path / name).touch()
     nested = tmp_path / "nested.mp3"
@@ -36,6 +43,13 @@ def test_reads_only_top_level_mp3s_and_continues_after_failure(tmp_path: Path) -
 
 
 def test_keeps_completed_results_after_unexpected_failure(tmp_path: Path) -> None:
+    """予期しないエラーで中断すると、処理済みの結果を保持し、後続の読み取りを行わないことを確認する。
+
+    Parameters
+    ----------
+    tmp_path : Path
+        pytestがテストごとに用意する一時ディレクトリ。
+    """
     for name in ("a.mp3", "b.mp3", "c.mp3"):
         (tmp_path / name).touch()
 
@@ -53,6 +67,13 @@ def test_keeps_completed_results_after_unexpected_failure(tmp_path: Path) -> Non
 
 
 def test_reports_folder_enumeration_failure(tmp_path: Path) -> None:
+    """存在しないフォルダで、フォルダ全体のエラーになることを確認する。
+
+    Parameters
+    ----------
+    tmp_path : Path
+        pytestがテストごとに用意する一時ディレクトリ。
+    """
     result = read_folder(tmp_path / "missing", FakeTagStore(), lambda done, total: None)
 
     assert result.folder_error is not None
@@ -60,6 +81,13 @@ def test_reports_folder_enumeration_failure(tmp_path: Path) -> None:
 
 
 def test_presenter_rejects_overlapping_load_and_defers_close(tmp_path: Path) -> None:
+    """読み取り中は重複実行を防ぎ、終了要求を保留することを確認する。
+
+    Parameters
+    ----------
+    tmp_path : Path
+        pytestがテストごとに用意する一時ディレクトリ。
+    """
     from unittest.mock import Mock
 
     view = Mock()
