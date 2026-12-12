@@ -26,7 +26,9 @@ def test_reads_japanese_and_preserves_literal_separator(
 
 def test_untagged_and_missing_fields_are_empty(untagged_mp3: Path) -> None:
     store = MutagenTagStore()
+    before = untagged_mp3.read_bytes()
     assert store.read(untagged_mp3) == Tags()
+    assert untagged_mp3.read_bytes() == before
 
     tags = ID3()
     tags.add(TALB(encoding=3, text=["アルバム"]))
@@ -34,28 +36,67 @@ def test_untagged_and_missing_fields_are_empty(untagged_mp3: Path) -> None:
     assert store.read(untagged_mp3) == Tags(album="アルバム")
 
 
-@pytest.mark.parametrize("version", [None, 3, 4])
-def test_rejects_id3v1_alone_or_alongside_id3v2(
-    untagged_mp3: Path, version: int | None
+def _append_id3v1(path: Path) -> None:
+    with path.open("ab") as output:
+        output.write(
+            b"TAG"
+            + "Café".encode("latin-1").ljust(30, b"\x00")
+            + bytes(30)
+            + b"Legacy album".ljust(30, b"\x00")
+            + bytes(34)
+            + b"\xff"
+        )
+
+
+def test_reads_id3v1_only(untagged_mp3: Path) -> None:
+    _append_id3v1(untagged_mp3)
+    before = untagged_mp3.read_bytes()
+
+    assert MutagenTagStore().read(untagged_mp3) == Tags("Café", "Legacy album")
+    assert untagged_mp3.read_bytes() == before
+
+
+@pytest.mark.parametrize("version", [3, 4])
+def test_prefers_id3v2_and_fills_missing_fields_from_id3v1(
+    untagged_mp3: Path, version: int
 ) -> None:
-    if version is not None:
-        tags = ID3()
-        tags.add(TIT2(encoding=1, text=["Title"]))
-        tags.save(untagged_mp3, v2_version=version)
-    with untagged_mp3.open("ab") as output:
-        output.write(b"TAG" + bytes(125))
+    tags = ID3()
+    tags.add(TIT2(encoding=1, text=["優先するタイトル"]))
+    tags.save(untagged_mp3, v2_version=version)
+    _append_id3v1(untagged_mp3)
+    before = untagged_mp3.read_bytes()
 
-    with pytest.raises(TagReadError, match="対応外.*ID3v1"):
-        MutagenTagStore().read(untagged_mp3)
+    assert MutagenTagStore().read(untagged_mp3) == Tags(
+        "優先するタイトル", "Legacy album"
+    )
+    assert untagged_mp3.read_bytes() == before
 
 
-def test_rejects_id3v22(untagged_mp3: Path) -> None:
+def test_reads_id3v22(untagged_mp3: Path) -> None:
     header = b"ID3\x02\x00\x00\x00\x00\x00\x08"
     frame = b"TT2\x00\x00\x02\x00A"
-    untagged_mp3.write_bytes(header + frame + untagged_mp3.read_bytes())
+    before = header + frame + untagged_mp3.read_bytes()
+    untagged_mp3.write_bytes(before)
 
-    with pytest.raises(TagReadError, match="対応外"):
-        MutagenTagStore().read(untagged_mp3)
+    assert MutagenTagStore().read(untagged_mp3) == Tags(title="A")
+    assert untagged_mp3.read_bytes() == before
+
+
+@pytest.mark.parametrize("with_id3v1", [False, True])
+def test_unsupported_id3_version_can_fall_back_to_id3v1(
+    untagged_mp3: Path, with_id3v1: bool
+) -> None:
+    header = b"ID3\x05" + bytes(6)
+    untagged_mp3.write_bytes(header + untagged_mp3.read_bytes())
+
+    if with_id3v1:
+        _append_id3v1(untagged_mp3)
+        before = untagged_mp3.read_bytes()
+        assert MutagenTagStore().read(untagged_mp3) == Tags("Café", "Legacy album")
+        assert untagged_mp3.read_bytes() == before
+    else:
+        with pytest.raises(TagReadError, match="対応外"):
+            MutagenTagStore().read(untagged_mp3)
 
 
 @pytest.mark.parametrize("frame,label", [(TIT2, "タイトル"), (TALB, "アルバム名")])

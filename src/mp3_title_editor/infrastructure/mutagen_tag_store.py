@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from mutagen import MutagenError
-from mutagen.id3 import ID3, ID3UnsupportedVersionError
+from mutagen.id3 import ID3, ID3NoHeaderError, ID3UnsupportedVersionError
 from mutagen.mp3 import MPEGInfo
 
 from ..application.tag_store import TagReadError, Tags
@@ -13,19 +13,12 @@ class MutagenTagStore:
     def read(self, path: Path) -> Tags:
         try:
             with path.open("rb") as source:
-                source.seek(0, 2)
-                if source.tell() >= 128:
-                    source.seek(-128, 2)
-                    if source.read(3) == b"TAG":
-                        raise TagReadError("対応外のID3タグ形式です（ID3v1）。")
-                source.seek(0)
-                if source.read(3) == b"ID3":
-                    source.seek(0)
-                    tags = ID3(source, translate=False, load_v1=False)
-                    if tags.version[:2] not in {(2, 3), (2, 4)}:
-                        raise TagReadError("対応外のID3タグ形式です。")
-                else:
-                    tags = None
+                tags = ID3()
+                try:
+                    tags.load(source, v2_version=3, load_v1=True)
+                except ID3NoHeaderError:
+                    # A tagless MP3 has empty fields once its audio is validated.
+                    pass
 
                 source.seek(0)
                 audio = MPEGInfo(source)
@@ -42,8 +35,6 @@ class MutagenTagStore:
                 f"ファイルを読み込めませんでした。{error.strerror or error}"
             ) from error
 
-        if tags is None:
-            return Tags()
         return Tags(
             title=_read_text(tags, "TIT2", "タイトル"),
             album=_read_text(tags, "TALB", "アルバム名"),
