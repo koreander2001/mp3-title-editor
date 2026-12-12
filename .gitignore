@@ -3,5 +3,8 @@
 .uv-cache/
 __pycache__/
 .pytest_cache/
+/.pytest-tmp/
+/.pytest-run/
+/.pytest-cache/
 .ruff_cache/
 .mypy_cache/

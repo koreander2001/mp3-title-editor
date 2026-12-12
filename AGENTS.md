@@ -18,6 +18,8 @@ Windows 11向けのMP3タグ編集アプリ。選択したフォルダの直下�
 ## 3. コーディング規約
 
 - 関数・メソッドの引数と戻り値に型ヒントを付ける。モジュール間で受け渡すデータにも型を明示する。
+- クラス・関数・メソッドのDocstringは日本語のNumPyスタイルで記述する。冒頭は後続の項目説明と重複しない短い要約とし、引数は `Parameters`、クラス属性は `Attributes` に型と説明を記載する。該当する戻り値や例外は `Returns`・`Raises` に記載する。
+- テスト用のFakeクラスとそのメソッド、および処理が明白な短い内部関数・メソッドは、Docstringを省略できる。
 - 責務が伝わる名前と読みやすい処理を優先する。既存の実装を活用し、変更の規模に見合う構成にする。
 - プロジェクトのRuff設定に従う。Windows固有の処理への依存は必要な箇所に絞る。
 
@@ -32,7 +34,7 @@ Windows 11向けのMP3タグ編集アプリ。選択したフォルダの直下�
 
 - 機能の追加・変更や不具合修正と一緒に、関連するテストを追加または更新する。正常系と、変更に関わる失敗・境界条件を検証する。
 - 単体テストでは代替Viewや代替 `TagStore` を使う。タグの読み書きは一時フォルダとテスト用MP3で結合テストを行う。ウィジェット操作は変更内容に応じてWindows 11で確認する。
-- 実装後は対象フェーズに必要なテストを実行する。標準チェックは `uv run --locked pytest`、`uv run --locked ruff check .`、`uv run --locked ruff format --check .`、`uv run --locked mypy src` とする。
+- 実装後は対象フェーズに必要なテストを実行する。標準チェックは `uv run --locked pytest`、`uv run --locked ruff check .`、`uv run --locked ruff format --check .`、`uv run --locked mypy src`、`uv run --locked mypy tests` とする。
 
 ## 6. Codexの作業ルール
 

@@ -1,1 +1,1 @@
-"""Desktop views and presenters."""
+"""デスクトップ画面とPresenterを扱う画面層。"""
