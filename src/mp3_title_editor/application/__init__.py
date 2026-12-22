@@ -1,1 +1,1 @@
-"""Editing sessions and batch operations."""
+"""編集セッションと一括処理を扱うアプリケーション層。"""
